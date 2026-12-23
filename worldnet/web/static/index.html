@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>World Networks · UN voting</title>
+  <link rel="stylesheet" href="/static/style.css?v=3">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>World Networks</h1>
+      <span class="subtitle">Who votes with whom at the UN General Assembly</span>
+    </div>
+    <div class="controls">
+      <button id="play" title="Play through the years (space)">▶</button>
+      <div class="year-block">
+        <span id="year-label">—</span>
+        <span id="source-badge" class="badge" hidden>LIVE</span>
+      </div>
+      <input id="year" type="range" min="1946" max="2026" step="1" aria-label="Year">
+      <label>Links per country
+        <select id="k">
+          <option>2</option><option>3</option><option selected>4</option>
+          <option>5</option><option>6</option><option>8</option>
+        </select>
+      </label>
+      <label>Colour by
+        <select id="colour">
+          <option value="bloc" selected>Detected bloc</option>
+          <option value="position">West ↔ rest position</option>
+        </select>
+      </label>
+    </div>
+  </header>
+
+  <main>
+    <section id="graph-wrap">
+      <svg id="graph"></svg>
+      <div id="tooltip" hidden></div>
+      <div id="legend"></div>
+    </section>
+
+    <aside id="panel">
+      <div id="intro">
+        <h2>How to read this</h2>
+        <p>Each dot is a country. It is linked to the countries whose UN General
+          Assembly voting pattern that year was most like its own: they agreed
+          and disagreed with the same others. Countries that vote alike pull
+          together, so <b>blocs</b> appear as clusters.</p>
+        <p>Drag the slider or press <b>▶</b> to watch the Cold War blocs form,
+          decolonisation add dozens of new members, and the post-1991 realignment.</p>
+        <p><b>Click a country</b> to see how its agreement with major powers has changed.</p>
+      </div>
+      <div id="country" hidden>
+        <h2 id="c-name"></h2>
+        <p id="c-facts" class="muted"></p>
+        <h3>Agreement with major powers</h3>
+        <div id="c-chart"></div>
+        <h3>Voted the same most often in <span class="c-year"></span></h3>
+        <ol id="c-closest"></ol>
+        <button id="c-clear" class="link">← back</button>
+      </div>
+      <div id="latest">
+        <h3>Latest recorded UN votes <span id="latest-who" class="muted"></span></h3>
+        <ul id="latest-list"></ul>
+      </div>
+    </aside>
+  </main>
+
+  <footer id="footer">Loading…</footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="/static/app.js?v=3"></script>
+</body>
+</html>

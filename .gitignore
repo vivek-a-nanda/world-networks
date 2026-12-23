@@ -1,0 +1,10 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Personal Claude Code settings (launch.json is shared on purpose)
+.claude/settings.local.json
+
+# Data is downloaded by the loader, never committed or built into images
+data/
