@@ -1,6 +1,7 @@
 # Files "podman build" should not send to the Podman machine.
 .venv/
 data/
+db.env
 .git/
 .claude/
 **/__pycache__/

@@ -48,14 +48,30 @@ want new votes.
 
 ## Run it in a container (Podman)
 
-Uses the database in `data/`, so run the loader above once first.
+Build the image, which holds the code and packages but no data:
 
 ```powershell
-podman build -t world-networks:0.1 .
-podman run --rm --name worldnet -p 8000:8000 -v "${PWD}\data:/data" world-networks:0.1
+podman build -t world-networks:0.2 .
 ```
 
-The image holds the code and packages only; the data stays in `data/`.
+**With the SQLite file** in `data/` (run the loader above once first):
+
+```powershell
+podman run --rm --name worldnet -p 8000:8000 -v "${PWD}\data:/data" world-networks:0.2
+```
+
+**With PostgreSQL** in a second container. First copy `db.env.example` to
+`db.env` and set a password in it.
+
+```powershell
+podman network create worldnet-net
+podman run -d --name worldnet-db --network worldnet-net --env-file db.env -v worldnet-db:/var/lib/postgresql/data docker.io/library/postgres:17
+podman run --rm --network worldnet-net --env-file db.env -v "${PWD}\data:/data" world-networks:0.2 python -m worldnet.loader.refresh
+podman run --rm --name worldnet --network worldnet-net --env-file db.env -p 8000:8000 world-networks:0.2
+```
+
+In order: a private network, the database, the loader (fills the database,
+then ends), and the web app.
 
 ## API
 

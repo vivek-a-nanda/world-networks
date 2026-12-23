@@ -6,5 +6,8 @@ __pycache__/
 # Personal Claude Code settings (launch.json is shared on purpose)
 .claude/settings.local.json
 
+# Real passwords stay on this PC; db.env.example shows the format
+db.env
+
 # Data is downloaded by the loader, never committed or built into images
 data/

@@ -75,7 +75,9 @@ meta = Table(
 def get_engine():
     if DATABASE_URL.startswith("sqlite"):
         DATA_DIR.mkdir(parents=True, exist_ok=True)
-    return create_engine(DATABASE_URL, future=True)
+    # pool_pre_ping: test a connection before using it, and reconnect if the
+    # database server was restarted (or went to sleep) in the meantime.
+    return create_engine(DATABASE_URL, pool_pre_ping=True)
 
 
 def init_db(engine) -> None:

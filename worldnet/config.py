@@ -13,7 +13,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("DATA_DIR", BASE_DIR / "data"))
 RAW_DIR = DATA_DIR / "raw"
 
-# SQLite file locally; later e.g. postgresql+psycopg://user:pw@db:5432/worldnet
+# A SQLite file unless DATABASE_URL says otherwise (see db.env.example).
 DATABASE_URL = os.environ.get(
     "DATABASE_URL", f"sqlite:///{(DATA_DIR / 'worldnet.db').as_posix()}"
 )

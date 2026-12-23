@@ -2,7 +2,8 @@
 
 Each run asks Harvard Dataverse for the dataset's latest version number.
 Files are downloaded (and the database reloaded) only when the version
-changed since the last run, or when files are missing.
+changed since the last run, or when files are missing. If Dataverse cannot be
+reached, the files from the last complete download are used instead.
 """
 from __future__ import annotations
 
@@ -67,6 +68,17 @@ def download(http: requests.Session, file_id: int, filename: str) -> None:
     tmp.replace(target)
 
 
+def files_on_disk() -> dict[str, dict] | None:
+    """The files of an earlier download, or None if any is missing."""
+    found = {}
+    for key, pattern in WANTED.items():
+        matches = [f for f in RAW_DIR.glob("*.csv") if pattern.match(f.name)]
+        if not matches:
+            return None
+        found[key] = {"filename": max(matches, key=lambda f: f.stat().st_mtime).name}
+    return found
+
+
 def load_into_db(engine, files: dict[str, dict]) -> None:
     ideal = pd.read_csv(RAW_DIR / files["ideal"]["filename"])
     agree = pd.read_csv(RAW_DIR / files["agreement"]["filename"],
@@ -114,26 +126,37 @@ def load_into_db(engine, files: dict[str, dict]) -> None:
 def refresh(engine, force: bool = False) -> bool:
     """Update the history layer if needed. Returns True if data changed."""
     http = _session()
-    version, files = latest_version(http)
     marker = RAW_DIR / ".dataverse_version"  # version of the files on disk
     on_disk = marker.read_text().strip() if marker.exists() else None
+    try:
+        version, files = latest_version(http)
+        online = True
+    except requests.RequestException as err:
+        files = files_on_disk()
+        if on_disk is None or files is None:
+            raise  # nothing to fall back on
+        log.warning("Dataverse is not available (%s); using the files on disk", err)
+        version, online = on_disk, False
     with engine.connect() as conn:
         loaded = get_meta(conn, "history_version")  # version in the database
     log.info("Dataverse version %s (on disk: %s, in database: %s)",
              version, on_disk, loaded)
 
-    for f in files.values():
-        if force or on_disk != version or not (RAW_DIR / f["filename"]).exists():
-            download(http, f["id"], f["filename"])
-    marker.write_text(version)  # only reached if every download succeeded
+    if online:
+        for f in files.values():
+            if force or on_disk != version or not (RAW_DIR / f["filename"]).exists():
+                download(http, f["id"], f["filename"])
+        marker.write_text(version)  # only reached if every download succeeded
 
     if version == loaded and not force:
-        with engine.begin() as conn:
-            set_meta(conn, "history_checked_at", now_iso())
+        if online:
+            with engine.begin() as conn:
+                set_meta(conn, "history_checked_at", now_iso())
         return False
 
     load_into_db(engine, files)
     with engine.begin() as conn:
         set_meta(conn, "history_version", version)
-        set_meta(conn, "history_checked_at", now_iso())
+        if online:
+            set_meta(conn, "history_checked_at", now_iso())
     return True
