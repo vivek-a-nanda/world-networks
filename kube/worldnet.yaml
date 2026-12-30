@@ -1,0 +1,57 @@
+# World Networks described as a file: storage, database and web app.
+# Start:  podman kube play --network worldnet-net kube/secret.yaml
+#         podman kube play --network worldnet-net kube/worldnet.yaml
+# Stop:   podman kube down kube/worldnet.yaml      (the data is kept)
+
+# 1. Storage for the database. Podman makes a volume with this name.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: worldnet-db
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+# 2. The database.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: worldnet-db
+  labels:
+    app: worldnet-db
+spec:
+  containers:
+    - name: postgres
+      image: docker.io/library/postgres:17
+      envFrom:
+        - secretRef:
+            name: worldnet-db
+      volumeMounts:
+        - name: data
+          mountPath: /var/lib/postgresql/data
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: worldnet-db
+---
+# 3. The web app. If the database is not ready yet, the app stops and is
+#    started again until it is.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: worldnet
+  labels:
+    app: worldnet
+spec:
+  restartPolicy: Always
+  containers:
+    - name: web
+      image: localhost/world-networks:0.3
+      envFrom:
+        - secretRef:
+            name: worldnet-db
+      ports:
+        - containerPort: 8000
+          hostPort: 8000
