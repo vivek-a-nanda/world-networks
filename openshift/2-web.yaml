@@ -1,0 +1,56 @@
+# The website: the app, a fixed name for it, and a public address.
+# Start:  oc apply -f openshift/2-web.yaml
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worldnet
+  labels: {app.kubernetes.io/part-of: worldnet}
+spec:
+  replicas: 1                  # how many copies to keep running
+  selector:
+    matchLabels: {app: worldnet}
+  template:
+    metadata:
+      labels: {app: worldnet}
+    spec:
+      containers:
+        - name: web
+          image: quay.io/vivek_a_nanda/world-networks:0.4
+          env:
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: worldnet-db, key: DATABASE_URL}}
+          ports:
+            - containerPort: 8000
+          readinessProbe:      # visitors are sent here only if this answers
+            httpGet: {path: /healthz, port: 8000}
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            capabilities: {drop: [ALL]}
+            seccompProfile: {type: RuntimeDefault}
+---
+# Service = one fixed name for however many copies there are.
+apiVersion: v1
+kind: Service
+metadata:
+  name: worldnet
+spec:
+  selector: {app: worldnet}
+  ports:
+    - port: 8000
+---
+# Route = the public https address (OpenShift chooses it).
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: worldnet
+spec:
+  to: {kind: Service, name: worldnet}
+  port: {targetPort: 8000}
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect

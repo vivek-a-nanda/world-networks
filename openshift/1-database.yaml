@@ -1,0 +1,71 @@
+# The database: storage, PostgreSQL itself, and a fixed name for it.
+# Start:  oc apply -f openshift/1-database.yaml
+
+# Storage that outlives the container (like the volume in Podman).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: worldnet-db
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+# Deployment = "keep this running". Red Hat's PostgreSQL image, because it is
+# made to run without administrator rights, as OpenShift requires.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worldnet-db
+  labels: {app.kubernetes.io/part-of: worldnet}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}   # never two databases on the same storage
+  selector:
+    matchLabels: {app: worldnet-db}
+  template:
+    metadata:
+      labels: {app: worldnet-db}
+    spec:
+      containers:
+        - name: postgres
+          image: quay.io/sclorg/postgresql-16-c9s:latest
+          # This image uses other setting names, so we map them to our Secret.
+          env:
+            - name: POSTGRESQL_USER
+              valueFrom: {secretKeyRef: {name: worldnet-db, key: POSTGRES_USER}}
+            - name: POSTGRESQL_PASSWORD
+              valueFrom: {secretKeyRef: {name: worldnet-db, key: POSTGRES_PASSWORD}}
+            - name: POSTGRESQL_DATABASE
+              valueFrom: {secretKeyRef: {name: worldnet-db, key: POSTGRES_DB}}
+          ports:
+            - containerPort: 5432
+          readinessProbe:      # "ready" only when it accepts connections
+            tcpSocket: {port: 5432}
+            initialDelaySeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            capabilities: {drop: [ALL]}
+            seccompProfile: {type: RuntimeDefault}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/pgsql/data
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: worldnet-db}
+---
+# Service = a fixed name inside the project. The app connects to "worldnet-db".
+# There is no Route, so the database cannot be reached from the internet.
+apiVersion: v1
+kind: Service
+metadata:
+  name: worldnet-db
+spec:
+  selector: {app: worldnet-db}
+  ports:
+    - port: 5432

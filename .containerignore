@@ -3,6 +3,7 @@
 data/
 db.env
 kube/
+openshift/
 .git/
 .claude/
 **/__pycache__/

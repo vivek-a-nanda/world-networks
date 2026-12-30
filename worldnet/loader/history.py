@@ -1,9 +1,9 @@
 """History layer: Erik Voeten's UN General Assembly voting data (1946 onwards).
 
 Each run asks Harvard Dataverse for the dataset's latest version number.
-Files are downloaded (and the database reloaded) only when the version
-changed since the last run, or when files are missing. If Dataverse cannot be
-reached, the files from the last complete download are used instead.
+Files are downloaded and loaded only when the database does not have that
+version yet. If Dataverse cannot be reached, we keep the history already in the
+database, or load the files from the last complete download.
 """
 from __future__ import annotations
 
@@ -128,31 +128,33 @@ def refresh(engine, force: bool = False) -> bool:
     http = _session()
     marker = RAW_DIR / ".dataverse_version"  # version of the files on disk
     on_disk = marker.read_text().strip() if marker.exists() else None
+    with engine.connect() as conn:
+        loaded = get_meta(conn, "history_version")  # version in the database
     try:
         version, files = latest_version(http)
         online = True
     except requests.RequestException as err:
+        log.warning("Dataverse is not available (%s)", err)
+        if loaded and not force:
+            log.info("Keeping history version %s, already in the database", loaded)
+            return False
         files = files_on_disk()
         if on_disk is None or files is None:
             raise  # nothing to fall back on
-        log.warning("Dataverse is not available (%s); using the files on disk", err)
         version, online = on_disk, False
-    with engine.connect() as conn:
-        loaded = get_meta(conn, "history_version")  # version in the database
-    log.info("Dataverse version %s (on disk: %s, in database: %s)",
+    log.info("History version %s (on disk: %s, in database: %s)",
              version, on_disk, loaded)
+
+    if version == loaded and not force:
+        with engine.begin() as conn:
+            set_meta(conn, "history_checked_at", now_iso())
+        return False
 
     if online:
         for f in files.values():
             if force or on_disk != version or not (RAW_DIR / f["filename"]).exists():
                 download(http, f["id"], f["filename"])
         marker.write_text(version)  # only reached if every download succeeded
-
-    if version == loaded and not force:
-        if online:
-            with engine.begin() as conn:
-                set_meta(conn, "history_checked_at", now_iso())
-        return False
 
     load_into_db(engine, files)
     with engine.begin() as conn:
