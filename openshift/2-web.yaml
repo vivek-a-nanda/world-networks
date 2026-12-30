@@ -43,12 +43,14 @@ spec:
   ports:
     - port: 8000
 ---
-# Route = the public https address (OpenShift chooses it).
+# Route = the public https address. To change "host" later, delete the Route
+# first (oc delete route worldnet); the Sandbox does not allow editing it.
 apiVersion: route.openshift.io/v1
 kind: Route
 metadata:
   name: worldnet
 spec:
+  host: world-networks-vivek-a-nanda.apps.rm2.thpm.p1.openshiftapps.com
   to: {kind: Service, name: worldnet}
   port: {targetPort: 8000}
   tls:
